@@ -30,7 +30,7 @@
 #include <vector>
 
 
-#if NV_TENSORRT_MAJOR >= 4
+#if NV_TENSORRT_MAJOR >= 4 && NV_TENSORRT_MAJOR < 11
 
 /**
  * Random INT8 Calibrator.

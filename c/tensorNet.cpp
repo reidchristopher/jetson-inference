@@ -104,7 +104,11 @@ static inline nvinfer1::DataType precisionTypeToTRT( precisionType type )
 	return nvinfer1::DataType::kFLOAT;
 }
 
-#if NV_TENSORRT_MAJOR >= 8
+#if NV_TENSORRT_MAJOR >= 11
+// TensorRT 11 takes the precision from the model, there are no builder flags for it
+static inline bool isFp16Enabled( nvinfer1::IBuilderConfig* config )	{ return false; }
+static inline bool isInt8Enabled( nvinfer1::IBuilderConfig* config )	{ return false; }
+#elif NV_TENSORRT_MAJOR >= 8
 static inline bool isFp16Enabled( nvinfer1::IBuilderConfig* config )
 {
 	return config->getFlag(nvinfer1::BuilderFlag::kFP16);
@@ -466,6 +470,7 @@ std::vector<precisionType> tensorNet::DetectNativePrecisions( deviceType device 
 	// FP32 is supported on all platforms
 	types.push_back(TYPE_FP32);
 
+#if NV_TENSORRT_MAJOR < 11
 	// detect fast (native) FP16
 	if( builder->platformHasFastFp16() )
 		types.push_back(TYPE_FP16);
@@ -474,6 +479,7 @@ std::vector<precisionType> tensorNet::DetectNativePrecisions( deviceType device 
 	// detect fast (native) INT8
 	if( builder->platformHasFastInt8() )
 		types.push_back(TYPE_INT8);
+#endif
 #endif
 
 	// print out supported precisions (optional)
@@ -644,7 +650,7 @@ bool tensorNet::ProfileModel(const std::string& deployFile,			   // name for caf
 #if NV_TENSORRT_MAJOR >= 5
 	else if( mModelType == MODEL_ONNX )
 	{
-	#if NV_TENSORRT_MAJOR >= 7
+	#if NV_TENSORRT_MAJOR >= 7 && NV_TENSORRT_MAJOR < 11
 		TRT_DESTROY(network);
 		network = builder->createNetworkV2(1U << (uint32_t)nvinfer1::NetworkDefinitionCreationFlag::kEXPLICIT_BATCH);
 
@@ -729,7 +735,7 @@ bool tensorNet::ProfileModel(const std::string& deployFile,			   // name for caf
 	}
 #endif
 
-#if NV_TENSORRT_MAJOR >= 4
+#if NV_TENSORRT_MAJOR >= 4 && NV_TENSORRT_MAJOR < 11
 	if( precision == TYPE_INT8 && !calibrator )
 	{
 		// extract the dimensions of the network input blobs
@@ -937,6 +943,7 @@ bool tensorNet::ConfigureBuilder( nvinfer1::IBuilder* builder, nvinfer1::IBuilde
 		config->setFlag(nvinfer1::BuilderFlag::kDEBUG);
 	
 	// set up the builder for the desired precision
+#if NV_TENSORRT_MAJOR < 11
 	if( precision == TYPE_INT8 )
 	{
 		config->setFlag(nvinfer1::BuilderFlag::kINT8);
@@ -954,6 +961,7 @@ bool tensorNet::ConfigureBuilder( nvinfer1::IBuilder* builder, nvinfer1::IBuilde
 	{
 		config->setFlag(nvinfer1::BuilderFlag::kFP16);
 	}
+#endif
 	
 	// set the default device type
 	config->setDefaultDeviceType(deviceTypeToTRT(device));
@@ -1466,7 +1474,11 @@ bool tensorNet::LoadEngine( nvinfer1::ICudaEngine* engine,
 #endif
 
 #if NV_TENSORRT_MAJOR >= 10
+#if NV_TENSORRT_MAJOR >= 11
+    LogInfo(LOG_TRT "   -- deviceMemory %zu\n", (size_t)engine->getDeviceMemorySizeV2());
+#else
     LogInfo(LOG_TRT "   -- deviceMemory %zu\n", engine->getDeviceMemorySize());
+#endif
     LogInfo(LOG_TRT "   -- bindings     %i\n", engine->getNbIOTensors());
     
     const int numBindings = engine->getNbIOTensors();

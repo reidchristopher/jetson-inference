@@ -28,7 +28,7 @@
 #include <fstream>
 
 
-#if NV_TENSORRT_MAJOR >= 4
+#if NV_TENSORRT_MAJOR >= 4 && NV_TENSORRT_MAJOR < 11
 
 //-------------------------------------------------------------------------------------------------
 static inline int volume(nvinfer1::Dims dims)
